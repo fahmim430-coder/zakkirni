@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ذكرني">
+<meta name="theme-color" content="#f5f5f7">
+<link rel="apple-touch-icon" href="icon.png">
+<title>ذكرني</title>
+<style>
+:root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--sub:#6e6e73;--blue:#0071e3;--red:#ff3b30;--green:#34c759;--line:#e5e5ea}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Arabic","SF Pro Text",system-ui,sans-serif;padding:env(safe-area-inset-top) 16px calc(40px + env(safe-area-inset-bottom))}
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:30px;margin:22px 0 4px;font-weight:700}
+.sub{color:var(--sub);font-size:15px;margin:0 0 18px}
+.card{background:var(--card);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.micwrap{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0}
+#mic{width:88px;height:88px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:38px;box-shadow:0 6px 18px rgba(0,113,227,.35)}
+#mic.on{background:var(--red);animation:p 1s infinite}
+@keyframes p{50%{transform:scale(1.07)}}
+#micmsg{color:var(--sub);font-size:14px;min-height:20px;text-align:center}
+textarea,input,select{width:100%;min-width:0;font:inherit;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink)}
+textarea{min-height:64px;resize:none}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 4px}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button.pri{width:100%;margin-top:12px;border:0;border-radius:12px;background:var(--blue);color:#fff;font:inherit;font-weight:600;padding:12px}
+button.sec{border:0;border-radius:10px;background:#eef0f3;color:var(--ink);font:inherit;font-size:14px;padding:8px 12px}
+button.sec.blue{background:#e6f1fd;color:var(--blue);font-weight:600}
+button.sec.red{color:var(--red)}
+.hide{display:none!important}
+.warn{background:#fff4e5;color:#8a5200;border-radius:10px;padding:8px 12px;font-size:14px;margin-top:8px}
+.warn.bad{background:#ffe9e7;color:#a3201a}
+.item{display:flex;flex-direction:column;gap:8px;padding:14px 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:0}
+.t{font-weight:600}.when{color:var(--sub);font-size:14px}
+.when.over{color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+h2{font-size:20px;margin:22px 4px 8px}
+.empty{color:var(--sub);text-align:center;padding:14px}
+.banner{position:fixed;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;background:#1d1d1f;color:#fff;border-radius:16px;padding:14px 16px;z-index:9;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.banner b{display:block;margin-bottom:8px}
+small.note{display:block;color:var(--sub);font-size:13px;margin-top:8px}
+details summary{cursor:pointer;color:var(--blue);padding:6px 0}
+</style>
+</head>
+<body><div class="wrap">
+<h1>ذكرني</h1>
+<p class="sub">قول المهمة واليوم والساعة، وأنا أسجلها.</p>
+
+<div class="card">
+  <div class="micwrap">
+    <button id="mic" aria-label="تسجيل بالصوت">🎙️</button>
+    <div id="micmsg">اضغط الميكروفون وتكلم</div>
+  </div>
+  <label for="txt">أو اكتب هنا (أو استخدم ميكروفون لوحة المفاتيح)</label>
+  <textarea id="txt" placeholder="مثال: ذكرني بكرة الساعة 5 العصر اتصل بالمدير"></textarea>
+  <button class="pri" id="go">حلّل</button>
+</div>
+
+<div class="card hide" id="confirm">
+  <div class="when" style="margin-bottom:4px">راجع قبل الحفظ</div>
+  <label for="ctitle">المهمة</label>
+  <input id="ctitle">
+  <div class="row">
+    <div><label for="cdate">اليوم</label><input type="date" id="cdate"></div>
+    <div><label for="ctime">الساعة</label><input type="time" id="ctime"></div>
+  </div>
+  <div id="cread" class="when" style="margin-top:8px"></div>
+  <div id="cwarn"></div>
+  <div class="row">
+    <div><label for="crep">التكرار</label><select id="crep"><option value="">مرة وحدة</option><option value="DAILY">كل يوم</option><option value="WEEKLY">كل أسبوع</option><option value="MONTHLY">كل شهر</option></select></div>
+    <div><label for="cearly">تنبيه اضافي</label><select id="cearly"><option value="0">بدون</option><option value="10">قبلها 10 دقائق</option><option value="60">قبلها ساعة</option><option value="1440">قبلها يوم</option></select></div>
+  </div>
+  <button class="pri" id="save">احفظ</button>
+  <button class="sec" id="cancel" style="width:100%;margin-top:8px">الغاء</button>
+</div>
+
+<h2>قادم</h2>
+<div class="card" id="upcoming"></div>
+<div class="card hide" id="calAllBox"><button class="sec blue" id="calAll" style="width:100%">اضافة كل القادم للتقويم (ملف واحد)</button></div>
+
+<details><summary>المنجز</summary><div class="card" id="doneList"></div></details>
+
+<div class="card">
+  <b>مهم: كيف يوصلك التنبيه والتطبيق مقفول</b>
+  <small class="note">التطبيق نفسه ما يقدر يرن لما يكون مقفول على الآيفون. الحل: بعد الحفظ اضغط "أضف للتقويم". تقويم آبل هو اللي ينبهك بالوقت حتى لو التطبيق والمتصفح مقفولين. التنبيه يلتزم بوضع الصامت وأوضاع التركيز.</small>
+  <small class="note">لما يكون التطبيق مفتوح يطلع لك تنبيه داخل الصفحة.</small>
+</div>
+</div>
+<div id="bannerBox"></div>
+<script>
+// Arabic/English reminder phrase parser. Pure function, no DOM.
+function norm(s){
+  return String(s||'')
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[\u064B-\u065F\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/،|,|؟|\?|!|\./g,m=> m==='.'?'.':' ')
+    .toLowerCase().replace(/\s+/g,' ').trim();
+}
+const NUMW={واحد:1,واحده:1,اثنين:2,اتنين:2,اثنتين:2,ثنتين:2,ثلاثه:3,تلاته:3,ثلاث:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,ست:6,سبعه:7,سبع:7,ثمانيه:8,تمانيه:8,ثماني:8,تسعه:9,تسع:9,عشره:10,عشر:10,احدعشر:11,حداشر:11,اثنعشر:12,اتناشر:12,اطناعش:12};
+const NUMRE='\\d{1,2}|'+Object.keys(NUMW).join('|');
+function num(s){ return /^\d+$/.test(s)?parseInt(s,10):NUMW[s]; }
+const WD={الاحد:0,الاثنين:1,الاتنين:1,الثلاثاء:2,التلات:2,الثلاثا:2,الاربعاء:3,الاربعا:3,الخميس:4,الجمعه:5,السبت:6};
+const WDRE=Object.keys(WD).join('|');
+const MON={يناير:0,فبراير:1,مارس:2,ابريل:3,مايو:4,يونيو:5,يوليو:6,اغسطس:7,سبتمبر:8,اكتوبر:9,نوفمبر:10,ديسمبر:11};
+const MONRE=Object.keys(MON).join('|');
+const PRAYERS={الفجر:'Fajr',الظهر:'Dhuhr',الجمعه:'Dhuhr',العصر:'Asr',المغرب:'Maghrib',العشاء:'Isha'};
+const PERIOD={صباحا:'am',الصبح:'am',صبحا:'am',الفجر:'am',ص:'am',am:'am',ظهرا:'noon',الظهر:'noon',ظهر:'noon',عصرا:'pm',العصر:'pm',مساء:'pm',المساء:'pm',م:'pm',pm:'pm',المغرب:'pm',ليلا:'night',الليل:'night',العشاء:'pm',بالليل:'night'};
+const PERRE=Object.keys(PERIOD).sort((a,b)=>b.length-a.length).join('|');
+
+function parse(input, now){
+  now = now||new Date();
+  let t = norm(input);
+  const orig = t;
+  const notes = [];
+  const out = {title:'',date:null,hasDay:false,hasTime:false,ambiguousAmPm:false,prayer:null,notes,original:String(input||'')};
+  const cut = (m)=>{ t = (t.slice(0,m.index)+' '+t.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim(); };
+  let m;
+  let d = new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let hour=null, min=0, relMs=null;
+
+  // 1) prayer-relative ("بعد صلاة الجمعة", "قبل صلاة العصر")
+  m = t.match(new RegExp('(بعد|قبل|عند|وقت)?\\s*صلاه\\s*(الفجر|الظهر|العصر|المغرب|العشاء|الجمعه)'));
+  if(!m) m = t.match(new RegExp('(بعد|قبل|عند)\\s*(الفجر|الظهر|العصر|المغرب|العشاء)(?!\\s*(?:'+NUMRE+'))'));
+  if(m){
+    out.prayer = {name:PRAYERS[m[2]], ar:m[2], rel: m[1]==='بعد'?'after':m[1]==='قبل'?'before':'at'};
+    if(m[2]==='الجمعه'){ out.hasDay=true; d=nextWeekday(now,5,false); out._dayFromPrayer=true; }
+    cut(m);
+  }
+
+  // 2) relative offset ("بعد ساعتين", "بعد 20 دقيقة", "بعد نص ساعة")
+  if(!out.prayer){
+    m = t.match(/(?:^|\s)بعد\s+(بكره|بكرا|غدا|غد)(?=\s|$)/);
+    if(!m){
+      let r = t.match(new RegExp('بعد\\s+(?:(نص|نصف|ربع)\\s+)?(?:('+NUMRE+')\\s*)?(دقيقتين|ساعتين|يومين|اسبوعين|دقيقه|دقايق|دقائق|ساعات|ساعه|ايام|يوم|اسابيع|اسبوع)'));
+      if(r){
+        const unit=r[3]; let n=r[2]?num(r[2]):1;
+        if(/تين$|^يومين|^اسبوعين/.test(unit)) n=2;
+        if(r[1]) n = r[1]==='ربع'?0.25:0.5;
+        const base = /دقيق|دقايق|دقائق/.test(unit)?60e3:/ساع/.test(unit)?3600e3:/يوم|ايام/.test(unit)?86400e3:7*86400e3;
+        relMs = n*base; out.relUnit = base>=86400e3?'day':'time';
+        cut(r);
+      }
+    }
+  }
+
+  // 3) day words
+  if(relMs===null && !out._dayFromPrayer){
+    if((m=t.match(/(?:^|\s)بعد\s+(بكره|بكرا|غدا|غد)(?=\s|$)/))){ d=addDays(d,2); out.hasDay=true; cut(m); }
+    else if((m=t.match(/(?:^|\s)(بكره|بكرا|غدا|غد|tomorrow)(?=\s|$)/))){ d=addDays(d,1); out.hasDay=true; cut(m); }
+    else if((m=t.match(/(?:^|\s)(اليوم|الليله|الليلة|today|tonight)(?=\s|$)/))){ out.hasDay=true; cut(m); }
+    else if((m=t.match(new RegExp('(?:يوم\\s+)?('+MONRE+')\\s*(\\d{1,2})|(\\d{1,2})\\s*(?:من\\s+)?('+MONRE+')|(\\d{1,2})\\s*/\\s*(\\d{1,2})')))){
+      let day,mo;
+      if(m[1]){mo=MON[m[1]];day=+m[2];} else if(m[4]){mo=MON[m[4]];day=+m[3];} else {day=+m[5];mo=+m[6]-1;}
+      let y=now.getFullYear(); let c=new Date(y,mo,day);
+      if(c<d) c=new Date(y+1,mo,day);
+      d=c; out.hasDay=true; cut(m);
+    }
+    else if((m=t.match(new RegExp('(?:يوم\\s+)?(?:ال)?('+WDRE+')(?:\\s+(?:الجاي|الجايه|القادم|القادمه|اللي جاي))?')))){
+      const wd=WD[m[1].startsWith('ال')?m[1]:'ال'+m[1]]; if(wd!==undefined){ out._wd=wd; out.hasDay=true; cut(m); }
+    }
+  }
+
+  // 4) time of day
+  if(relMs===null){
+    let tm;
+    if((tm=t.match(/(?:الساعه\s*)?(\d{1,2})\s*[:.]\s*(\d{2})\s*(?:(ص|م|am|pm|صباحا|مساء|ظهرا|عصرا|ليلا|الصبح|الليل|العصر|الظهر|المغرب|العشاء)(?=\s|$))?/))){
+      hour=+tm[1]; min=+tm[2]; out._period=PERIOD[tm[3]]||null; cut(tm);
+    } else if((tm=t.match(new RegExp('(?:الساعه|ساعه)\\s*('+NUMRE+')(?:\\s*و\\s*(نص|نصف|ربع|ثلث|\\d{1,2}))?(?:\\s*الا\\s*(ربع|ثلث|\\d{1,2}))?(?:\\s*(?:في\\s*)?(?:ال)?('+PERRE+')(?=\\s|$))?')))){
+      hour=num(tm[1]);
+      if(tm[2]) min = /نص/.test(tm[2])?30:tm[2]==='ربع'?15:tm[2]==='ثلث'?20:+tm[2];
+      if(tm[3]){ const x = tm[3]==='ربع'?15:tm[3]==='ثلث'?20:+tm[3]; min=60-x; hour=hour-1; if(hour<=0)hour+=12; }
+      out._period=PERIOD[tm[4]]||null; cut(tm);
+    } else if((tm=t.match(new RegExp('(?:^|\\s)(\\d{1,2})\\s*('+PERRE+')(?=\\s|$)')))){
+      hour=+tm[1]; out._period=PERIOD[tm[2]]; cut(tm);
+    } else if((tm=t.match(/(?:^|\s)(\d{1,2})\s*(am|pm)(?=\s|$)/))){
+      hour=+tm[1]; out._period=PERIOD[tm[2]]; cut(tm);
+    } else if((tm=t.match(new RegExp('(?:^|\\s)(?:at\\s+)?('+NUMRE+')\\s*(?=$|\\s)(?:o.?clock)?$')))&&false){
+    }
+    if(hour!==null){
+      if(hour>23||min>59){ hour=null; notes.push('الوقت غير مفهوم'); }
+    }
+  }
+
+  // build date
+  let target;
+  if(relMs!==null){
+    target = new Date(now.getTime()+relMs);
+    if(out.relUnit==='day'){ target.setSeconds(0,0); notes.push('اضبط الساعة اذا تبي وقت محدد'); }
+    out.hasDay=true; out.hasTime=true; target.setSeconds(0,0);
+  } else {
+    let h=hour, per=out._period;
+    if(h!==null){
+      out.hasTime=true;
+      if(h<=12 && per){
+        if(per==='am'){ if(h===12) h=0; }
+        else if(per==='noon'){ if(h<=5) h+=12; /* 12 stays */ }
+        else if(per==='pm'){ if(h<12) h+=12; }
+        else if(per==='night'){ if(h===12) h=0; else if(h>=6) h+=12; /* 1-5 ليلا stays am */ }
+      }
+    }
+    if(out._wd!==undefined){ d=nextWeekday(now,out._wd,true,h,min); }
+    if(h===null && !out.prayer){
+      h=9; min=0; // placeholder, UI forces confirm
+      out.needsTime=true; notes.push('ما ذكرت الساعة، حطيت 9:00 صباحا مؤقتا');
+    }
+    if(h===null && out.prayer){ h=12; min=0; }
+    target = new Date(d.getFullYear(),d.getMonth(),d.getDate(),h,min,0,0);
+    // ambiguous 1-12 without period
+    if(hour!==null && hour<=12 && !per && hour!==0){
+      out.ambiguousAmPm=true;
+      if(!out.hasDay){
+        // choose next upcoming occurrence between am and pm
+        const c1=new Date(target); c1.setHours(hour%12,min); const c2=new Date(target); c2.setHours((hour%12)+12,min);
+        target = c1>now?c1: c2>now?c2: addDays(c1,1);
+        notes.push('ما قلت صباحا او مساء، اخترت اقرب وقت قادم');
+      } else {
+        // day given but no am/pm: assume pm for 1-6 hours? keep literal and flag
+        if(hour>=1 && hour<=6){ target.setHours(hour+12); }
+        notes.push('ما قلت صباحا او مساء، تأكد من الوقت');
+      }
+    }
+    if(!out.hasDay && !out.prayer && target<=now && !out.ambiguousAmPm){ target=addDays(target,1); notes.push('الوقت عدى اليوم، حطيته بكرة'); }
+    if(out.hasDay && target<=now && out._wd===undefined && !out.prayer){ notes.push('الوقت هذا عدى'); }
+  }
+  out.date=target;
+  if(!out.hasDay && relMs===null){ out.dayAssumed=true; }
+
+  // title
+  let title=t.replace(/(?:^|\s)(ذكرني|ذكريني|ذكر|remind me to|remind me|عندي|عندى|لازم|لازم اني|ابغى|ابي|ابغي|اني|اريد|ان|انه|في|يوم|على|علي|الى|الي|to|at|on)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+  title=title.replace(/^(و|ف)\s+/,'').trim();
+  out.title = title || orig;
+  delete out._period; delete out._dayFromPrayer;
+  return out;
+}
+function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
+function nextWeekday(now,wd,allowToday,h,min){
+  const base=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  let diff=(wd-base.getDay()+7)%7;
+  if(diff===0){
+    if(!allowToday) return base; // for prayer-day: caller handles
+    if(h!==undefined && h!==null){
+      const c=new Date(base.getFullYear(),base.getMonth(),base.getDate(),h,min||0);
+      if(c<=now) diff=7;
+    }
+  }
+  return addDays(base,diff);
+}
+
+(function(){
+const $=id=>document.getElementById(id);
+const KEY='zakkirni.v1';
+let items=[];
+try{items=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){items=[]}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(items));
+const pad=n=>String(n).padStart(2,'0');
+const D_AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const M_AR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+function human(d){
+  let h=d.getHours(),m=d.getMinutes();const ap=h>=12?'م':'ص';h=h%12||12;
+  const today=new Date();today.setHours(0,0,0,0);
+  const dd=new Date(d);dd.setHours(0,0,0,0);const diff=Math.round((dd-today)/864e5);
+  const dl=diff===0?'اليوم':diff===1?'بكرة':diff===-1?'أمس':'';
+  return (dl?dl+' ':'')+D_AR[d.getDay()]+' '+d.getDate()+' '+M_AR[d.getMonth()]+'، '+h+':'+pad(m)+' '+ap;
+}
+const toDateVal=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const toTimeVal=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+function fromInputs(){const [y,mo,da]=$('cdate').value.split('-').map(Number);const [h,mi]=$('ctime').value.split(':').map(Number);if(!y||isNaN(h))return null;return new Date(y,mo-1,da,h,mi,0,0)}
+
+// ---- speech
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function standalone(){return window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}
+if(!SR){$('micmsg').textContent='المتصفح ما يدعم التسجيل هنا. اكتب، أو اضغط ميكروفون لوحة المفاتيح.';$('mic').style.opacity=.45}
+else if(standalone()){$('micmsg').textContent='اذا الميكروفون ما اشتغل من الشاشة الرئيسية، افتح الرابط من سفاري او استخدم ميكروفون لوحة المفاتيح.'}
+$('mic').onclick=()=>{
+  if(!SR){$('txt').focus();return}
+  if(listening){rec&&rec.stop();return}
+  rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.continuous=false;
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');$('micmsg').textContent='اسمعك... تكلم'};
+  rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript;$('txt').value=s};
+  rec.onerror=e=>{$('micmsg').textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'ما عندي اذن الميكروفون او الاملاء مقفل. فعّل الاملاء من اعدادات الآيفون، او اكتب.':e.error==='no-speech'?'ما سمعت شي، جرب مرة ثانية.':'صار خطأ بالتسجيل ('+e.error+'). اكتب بدالها.'};
+  rec.onend=()=>{listening=false;$('mic').classList.remove('on');if($('txt').value.trim()){ if($('micmsg').textContent.startsWith('اسمعك'))$('micmsg').textContent='تمام، راجع النص وحلّل.'; analyze();}};
+  try{rec.start()}catch(e){$('micmsg').textContent='ما قدرت ابدأ التسجيل. اكتب بدالها.'}
+};
+
+// ---- analyze
+let cur=null;
+async function analyze(){
+  const text=$('txt').value.trim();if(!text)return;
+  const r=parse(text,new Date());cur=r;
+  let d=r.date;const warns=[];let bad=false;
+  if(r.prayer){
+    $('cwarn').innerHTML='<div class="warn">أجيب وقت الصلاة...</div>';$('confirm').classList.remove('hide');
+    const pt=await prayerTime(d,r);
+    if(pt){d=pt.date;warns.push('وقت '+r.prayer.ar+' في جدة '+pt.hhmm+' (أم القرى). '+(r.prayer.rel==='after'?'حطيت التذكير بعدها بـ 20 دقيقة':r.prayer.rel==='before'?'حطيت التذكير قبلها بـ 15 دقيقة':'التذكير عند وقتها')+', عدّله اذا تبي.')}
+    else{bad=true;warns.push('ما قدرت اجيب وقت الصلاة (ما فيه نت؟). حدد الساعة بنفسك.')}
+  }
+  if(r.needsTime){bad=true}
+  for(const n of r.notes)warns.push(n);
+  if(r.ambiguousAmPm)warns.push('تأكد: صباحا او مساء؟');
+  if(r.dayAssumed&&!r.prayer)warns.push('ما ذكرت اليوم، فاعتبرته اليوم او بكرة حسب الوقت');
+  $('ctitle').value=r.title;$('cdate').value=toDateVal(d);$('ctime').value=toTimeVal(d);
+  $('cwarn').innerHTML=warns.map(w=>'<div class="warn'+(bad&&/حدد|ما ذكرت الساعة/.test(w)?' bad':'')+'">'+esc(w)+'</div>').join('');
+  $('confirm').classList.remove('hide');readback();
+  $('confirm').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function readback(){const d=fromInputs();$('cread').textContent=d?'التذكير: '+human(d):'اختر اليوم والساعة';if(d&&d<=new Date())$('cread').textContent+='  (هذا الوقت عدى)'}
+['cdate','ctime'].forEach(i=>$(i).addEventListener('input',readback));
+async function prayerTime(d,r){
+  try{
+    let day=new Date(d.getFullYear(),d.getMonth(),d.getDate());
+    const step=r.prayer.ar==='الجمعه'?7:1;
+    for(let k=0;k<2;k++){
+      const ds=pad(day.getDate())+'-'+pad(day.getMonth()+1)+'-'+day.getFullYear();
+      const res=await fetch('https://api.aladhan.com/v1/timings/'+ds+'?latitude=21.5433&longitude=39.1728&method=4');
+      const j=await res.json();const hhmm=j.data.timings[r.prayer.name].slice(0,5);
+      const [h,m]=hhmm.split(':').map(Number);
+      let t=new Date(day.getFullYear(),day.getMonth(),day.getDate(),h,m);
+      t=new Date(t.getTime()+(r.prayer.rel==='after'?20:r.prayer.rel==='before'?-15:0)*6e4);
+      if(t>new Date())return{date:t,hhmm};
+      day=new Date(day.getFullYear(),day.getMonth(),day.getDate()+step);
+    }
+  }catch(e){}
+  return null;
+}
+$('go').onclick=analyze;
+$('cancel').onclick=()=>{$('confirm').classList.add('hide');cur=null};
+$('save').onclick=()=>{
+  const d=fromInputs();const title=$('ctitle').value.trim();
+  if(!d||!title){$('cread').textContent='اكتب المهمة واختر اليوم والساعة';return}
+  if(d<=new Date()&&!confirm('الوقت هذا عدى. احفظه؟'))return;
+  items.push({id:Date.now()+''+Math.floor(Math.random()*1e3),title,at:d.getTime(),rep:$('crep').value,early:+$('cearly').value,done:false,fired:false});
+  save();$('confirm').classList.add('hide');$('txt').value='';$('micmsg').textContent='انحفظ. اضغط "أضف للتقويم" تحت عشان ينبهك والتطبيق مقفول.';cur=null;render();
+  if('Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
+};
+
+// ---- list
+function render(){
+  const up=items.filter(i=>!i.done).sort((a,b)=>a.at-b.at),dn=items.filter(i=>i.done).sort((a,b)=>b.at-a.at);
+  $('upcoming').innerHTML=up.length?up.map(card).join(''):'<div class="empty">ما فيه تذكيرات. اضغط الميكروفون.</div>';
+  $('doneList').innerHTML=dn.length?dn.map(card).join(''):'<div class="empty">فاضي</div>';
+  $('calAllBox').classList.toggle('hide',up.length<2);
+}
+function card(i){
+  const over=!i.done&&i.at<Date.now();
+  const rep={DAILY:'كل يوم',WEEKLY:'كل أسبوع',MONTHLY:'كل شهر'}[i.rep]||'';
+  return '<div class="item" data-id="'+i.id+'"><div class="t">'+esc(i.title)+'</div><div class="when'+(over?' over':'')+'">'+human(new Date(i.at))+(rep?' · '+rep:'')+(over?' · فات':'')+'</div><div class="btns">'
+   +(i.done?'<button class="sec" data-a="undo">رجّعه</button>':'<button class="sec blue" data-a="ics">📅 أضف للتقويم</button><button class="sec" data-a="done">تم ✓</button><button class="sec" data-a="s10">+10 د</button><button class="sec" data-a="s60">+ساعة</button><button class="sec" data-a="s1d">بكرة</button>')
+   +'<button class="sec red" data-a="del">حذف</button></div></div>';
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const el=b.closest('.item');const i=items.find(x=>x.id===el.dataset.id);if(!i)return;const a=b.dataset.a;
+  if(a==='del'){if(!confirm('حذف؟'))return;items=items.filter(x=>x!==i)}
+  else if(a==='done'){if(i.rep){i.at=nextRep(i);i.fired=false}else i.done=true}
+  else if(a==='undo'){i.done=false}
+  else if(a==='ics'){downloadICS([i]);return}
+  else{ i.at=Math.max(Date.now(),i.at)+(a==='s10'?600e3:a==='s60'?3600e3:864e5);i.fired=false;
+    if(a==='s10'||a==='s60'){i.at=Date.now()+(a==='s10'?600e3:3600e3)} }
+  save();render();
+});
+function nextRep(i){const d=new Date(i.at);const n=new Date();let k=0;while(d<=n&&k++<4000){if(i.rep==='DAILY')d.setDate(d.getDate()+1);else if(i.rep==='WEEKLY')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1)}return d.getTime()}
+$('calAll').onclick=()=>downloadICS(items.filter(i=>!i.done));
+
+// ---- ICS
+function utc(ms){const d=new Date(ms);return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+'T'+pad(d.getUTCHours())+pad(d.getUTCMinutes())+pad(d.getUTCSeconds())+'Z'}
+const ie=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+function downloadICS(list){
+  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//zakkirni//AR//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH'];
+  for(const i of list){
+    L.push('BEGIN:VEVENT','UID:'+i.id+'@zakkirni','DTSTAMP:'+utc(Date.now()),'DTSTART:'+utc(i.at),'DTEND:'+utc(i.at+15*60e3),'SUMMARY:'+ie('⏰ '+i.title));
+    if(i.rep)L.push('RRULE:FREQ='+i.rep);
+    L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(i.title),'TRIGGER:PT0S','END:VALARM');
+    if(i.early>0)L.push('BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+ie(i.title),'TRIGGER:-PT'+i.early+'M','END:VALARM');
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  const blob=new Blob([L.join('\r\n')],{type:'text/calendar;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=list.length===1?'reminder.ics':'reminders.ics';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+// ---- in-app alert while open
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(()=>{o.stop();c.close()},500)}catch(e){}}
+function tick(){
+  const now=Date.now();
+  for(const i of items){
+    if(!i.done&&!i.fired&&i.at<=now&&now-i.at<6*3600e3){
+      i.fired=true;save();beep();
+      if('Notification' in window&&Notification.permission==='granted'){try{new Notification('ذكرني',{body:i.title})}catch(e){}}
+      const bx=document.createElement('div');bx.className='banner';
+      bx.innerHTML='<b>⏰ '+esc(i.title)+'</b><div class="btns"><button class="sec" data-k="done">تم ✓</button><button class="sec" data-k="s10">+10 د</button><button class="sec" data-k="x">اغلاق</button></div>';
+      bx.onclick=e=>{const k=e.target.dataset.k;if(!k)return;if(k==='done'){if(i.rep){i.at=nextRep(i);i.fired=false}else i.done=true}else if(k==='s10'){i.at=Date.now()+600e3;i.fired=false}save();render();bx.remove()};
+      $('bannerBox').appendChild(bx);
+    }
+  }
+  render();
+}
+setInterval(tick,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+render();tick();
+})();
+</script></body></html>
