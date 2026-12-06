@@ -102,18 +102,18 @@ function norm(s){
     .replace(/،|,|؟|\?|!|\./g,m=> m==='.'?'.':' ')
     .toLowerCase().replace(/\s+/g,' ').trim();
 }
-const NUMW={واحد:1,واحده:1,اثنين:2,اتنين:2,اثنتين:2,ثنتين:2,ثلاثه:3,تلاته:3,ثلاث:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,ست:6,سبعه:7,سبع:7,ثمانيه:8,تمانيه:8,ثماني:8,تسعه:9,تسع:9,عشره:10,عشر:10,احدعشر:11,حداشر:11,اثنعشر:12,اتناشر:12,اطناعش:12};
-const NUMRE='\\d{1,2}|'+Object.keys(NUMW).join('|');
+const NUMW={واحد:1,واحده:1,اثنين:2,اتنين:2,اثنتين:2,ثنتين:2,ثلاثه:3,تلاته:3,ثلاث:3,اربعه:4,اربع:4,خمسه:5,خمس:5,سته:6,ست:6,سبعه:7,سبع:7,ثمانيه:8,تمانيه:8,ثماني:8,تسعه:9,تسع:9,عشره:10,عشر:10,احدعشر:11,حداشر:11,اثنعشر:12,اتناشر:12,اطناعش:12,عشرين:20,ثلاثين:30,اربعين:40,خمسين:50,خمسه_وعشرين:25};
+const NUMRE='\\d{1,2}|'+Object.keys(NUMW).sort((a,b)=>b.length-a.length).join('|');
 function num(s){ return /^\d+$/.test(s)?parseInt(s,10):NUMW[s]; }
 const WD={الاحد:0,الاثنين:1,الاتنين:1,الثلاثاء:2,التلات:2,الثلاثا:2,الاربعاء:3,الاربعا:3,الخميس:4,الجمعه:5,السبت:6};
 const WDRE=Object.keys(WD).join('|');
 const MON={يناير:0,فبراير:1,مارس:2,ابريل:3,مايو:4,يونيو:5,يوليو:6,اغسطس:7,سبتمبر:8,اكتوبر:9,نوفمبر:10,ديسمبر:11};
 const MONRE=Object.keys(MON).join('|');
 const PRAYERS={الفجر:'Fajr',الظهر:'Dhuhr',الجمعه:'Dhuhr',العصر:'Asr',المغرب:'Maghrib',العشاء:'Isha'};
-const PERIOD={صباحا:'am',الصبح:'am',صبحا:'am',الفجر:'am',ص:'am',am:'am',ظهرا:'noon',الظهر:'noon',ظهر:'noon',عصرا:'pm',العصر:'pm',مساء:'pm',المساء:'pm',م:'pm',pm:'pm',المغرب:'pm',ليلا:'night',الليل:'night',العشاء:'pm',بالليل:'night'};
+const PERIOD={صباحا:'am',الصباح:'am',صباح:'am',الظهيره:'noon',ظهيره:'noon',الصبح:'am',صبحا:'am',الفجر:'am',ص:'am',am:'am',ظهرا:'noon',الظهر:'noon',ظهر:'noon',عصرا:'pm',العصر:'pm',مساء:'pm',المساء:'pm',م:'pm',pm:'pm',المغرب:'pm',ليلا:'night',الليل:'night',العشاء:'pm',بالليل:'night'};
 const PERRE=Object.keys(PERIOD).sort((a,b)=>b.length-a.length).join('|');
 
-function parse(input, now){
+function parseCore(input, now){
   now = now||new Date();
   let t = norm(input);
   const orig = t;
@@ -169,15 +169,16 @@ function parse(input, now){
   // 4) time of day
   if(relMs===null){
     let tm;
-    if((tm=t.match(/(?:الساعه\s*)?(\d{1,2})\s*[:.]\s*(\d{2})\s*(?:(ص|م|am|pm|صباحا|مساء|ظهرا|عصرا|ليلا|الصبح|الليل|العصر|الظهر|المغرب|العشاء)(?=\s|$))?/))){
-      hour=+tm[1]; min=+tm[2]; out._period=PERIOD[tm[3]]||null; cut(tm);
-    } else if((tm=t.match(new RegExp('(?:الساعه|ساعه)\\s*('+NUMRE+')(?:\\s*و\\s*(نص|نصف|ربع|ثلث|\\d{1,2}))?(?:\\s*الا\\s*(ربع|ثلث|\\d{1,2}))?(?:\\s*(?:في\\s*)?(?:ال)?('+PERRE+')(?=\\s|$))?')))){
-      hour=num(tm[1]);
-      if(tm[2]) min = /نص/.test(tm[2])?30:tm[2]==='ربع'?15:tm[2]==='ثلث'?20:+tm[2];
-      if(tm[3]){ const x = tm[3]==='ربع'?15:tm[3]==='ثلث'?20:+tm[3]; min=60-x; hour=hour-1; if(hour<=0)hour+=12; }
+    if((tm=t.match(/(?:الساعه\s*)?(\d{1,2})\s*[:.]\s*(\d{2})(?:\s*و\s*(نصف|نص|ربع|ثلث))?\s*(?:(ص|م|am|pm|صباحا|الصباح|مساء|ظهرا|عصرا|ليلا|الصبح|الليل|العصر|الظهر|المغرب|العشاء)(?=\s|$))?/))){
+      hour=+tm[1]; min=+tm[2]; if(tm[3]){ min = /^نص/.test(tm[3])?30:tm[3]==='ربع'?15:20; }
       out._period=PERIOD[tm[4]]||null; cut(tm);
-    } else if((tm=t.match(new RegExp('(?:^|\\s)(\\d{1,2})\\s*('+PERRE+')(?=\\s|$)')))){
-      hour=+tm[1]; out._period=PERIOD[tm[2]]; cut(tm);
+    } else if((tm=t.match(new RegExp('(?:^|\\s)((?:(?:الساعه|ساعه)\\s*)?)('+NUMRE+')(?:\\s*(?:و\\s*(نصف|نص|ربع|ثلث|'+NUMRE+')|الا\\s*(ربع|ثلث|'+NUMRE+'))(?:\\s*(?:دقيقه|دقايق|دقائق))?)?(?:\\s*(?:في\\s*)?(?:ال)?('+PERRE+'))?(?=\\s|$)')))
+        && (tm[1]||tm[3]||tm[4]||tm[5])){
+      hour=num(tm[2]);
+      const mv=x=>/^نص/.test(x)?30:x==='ربع'?15:x==='ثلث'?20:num(x);
+      if(tm[3]) min=mv(tm[3]);
+      if(tm[4]){ min=60-mv(tm[4]); hour=hour-1; if(hour<=0)hour+=12; }
+      out._period=PERIOD[tm[5]]||null; cut(tm);
     } else if((tm=t.match(/(?:^|\s)(\d{1,2})\s*(am|pm)(?=\s|$)/))){
       hour=+tm[1]; out._period=PERIOD[tm[2]]; cut(tm);
     } else if((tm=t.match(new RegExp('(?:^|\\s)(?:at\\s+)?('+NUMRE+')\\s*(?=$|\\s)(?:o.?clock)?$')))&&false){
@@ -232,12 +233,65 @@ function parse(input, now){
   if(!out.hasDay && relMs===null){ out.dayAssumed=true; }
 
   // title
-  let title=t.replace(/(?:^|\s)(ذكرني|ذكريني|ذكر|remind me to|remind me|عندي|عندى|لازم|لازم اني|ابغى|ابي|ابغي|اني|اريد|ان|انه|في|يوم|على|علي|الى|الي|to|at|on)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+  let title=t.replace(/(?:^|\s)(ذكرني|ذكريني|ذكر|الساعه|الصباح|الصبح|المساء|الليل|remind me to|remind me|عندي|عندى|لازم|لازم اني|ابغى|ابي|ابغي|اني|اريد|ان|انه|في|يوم|على|علي|الى|الي|to|at|on)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
   title=title.replace(/^(و|ف)\s+/,'').trim();
   out.title = title || orig;
   delete out._period; delete out._dayFromPrayer;
   return out;
 }
+
+// Wrapper: handles mid-speech corrections. Later statements override earlier ones (time, day), task text comes from the first real statement.
+function parse(input, now){
+  now=now||new Date();
+  const full=norm(input);
+  const SPLIT=/(?:^|\s|(?<=\d))(?:sorry|سوري|اسف|اسفه|قصدي|قصدى|غلط|لا\s*لا|لا\s*مش|تمام)(?=\s|$|\d)/g;
+  let segs=full.split(SPLIT).map(x=>x.trim()).filter(Boolean);
+  if(!segs.length)segs=[full];
+  // drop negated day words ("مش اليوم") so they do not count as the chosen day
+  segs=segs.map(x=>x.replace(/(?:^|\s)(?:مش|مو|مب|ليس)\s+(?:اليوم|بكره|بكرا|غدا)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim());
+  const rs=segs.map(x=>parseCore(x,now));
+  const base=rs[0];
+  let res=base;
+  // choose last segment with a day and last with a time
+  let dayR=null,timeR=null;
+  rs.forEach(r=>{ if(r.hasDay)dayR=r; if(r.hasTime||r.prayer)timeR=r; });
+  if(rs.length>1){
+    res=Object.assign({},timeR||dayR||base);
+    if(timeR&&dayR&&timeR!==dayR&&!(timeR.relUnit)){
+      const a=dayR.date,b=timeR.date;
+      res.date=new Date(a.getFullYear(),a.getMonth(),a.getDate(),b.getHours(),b.getMinutes(),0,0);
+      res.hasDay=true;
+    } else if(dayR&&!timeR){res.date=dayR.date;}
+    res.notes=[];
+    const anyNote=rs.some(r=>r.ambiguousAmPm);
+    res.ambiguousAmPm=!!(timeR&&timeR.ambiguousAmPm);
+    res.dayAssumed=!dayR;
+    res.needsTime=!timeR;
+    res.notes.push('فهمت إنك صححت كلامك، أخذت آخر وقت ويوم قلتهم');
+    // task text: first segment with real text after removing day/time
+    const t0=rs.find(r=>r.title&&r.title!==r.original&&r.title.replace(/\s/g,'').length>2)||base;
+    res.title=t0.title;
+  }
+  // carry an am/pm word said elsewhere ("الصباح") when the chosen time had none
+  if(res.ambiguousAmPm&&res.hasTime){
+    const pm=[...full.matchAll(new RegExp('(?:^|\\s)(?:ال)?('+PERRE+')(?=\\s|$)','g'))].map(x=>PERIOD[x[1]]||PERIOD['ال'+x[1]]).filter(Boolean);
+    const per=pm[pm.length-1];
+    if(per){
+      let h=res.date.getHours()%12; const m=res.date.getMinutes();
+      if(per!=='am')h+=12; else if(per==='am'&&res.date.getHours()>=12&&false)h=h;
+      const d=new Date(res.date.getFullYear(),res.date.getMonth(),res.date.getDate(),h,m,0,0);
+      res.date=d;res.ambiguousAmPm=false;res.notes=res.notes.filter(n=>!/صباحا او مساء/.test(n));
+      res.notes.push('أخذت '+(per==='am'?'الصباح':'المساء')+' من كلامك');
+    }
+  }
+  // clean filler from title
+  let ti=res.title||'';
+  ti=ti.replace(/يا طويل العمر|والسلامه|والسلامة|اللهم صلي على سيدنا محمد|صلي سيدنا محمد|صلي على النبي|يا غالي|لو سمحت/g,' ').replace(/(?:^|\s)(?:الصباح|الصبح|المساء|الليل|الساعه|مش|مو)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+  res.title=ti||res.title;
+  res.original=String(input||'');
+  return res;
+}
+
 function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 function nextWeekday(now,wd,allowToday,h,min){
   const base=new Date(now.getFullYear(),now.getMonth(),now.getDate());
@@ -336,6 +390,7 @@ async function analyze(){
   for(const n of r.notes)warns.push(n);
   if(r.ambiguousAmPm)warns.push('تأكد: صباحا او مساء؟');
   if(r.dayAssumed&&!r.prayer)warns.push('ما ذكرت اليوم، فاعتبرته اليوم او بكرة حسب الوقت');
+  warns.unshift('سمعتك: '+r.original.slice(0,160));
   $('ctitle').value=r.title;$('cdate').value=toDateVal(d);$('ctime').value=toTimeVal(d);
   $('cwarn').innerHTML=warns.map(w=>'<div class="warn'+(bad&&/حدد|ما ذكرت الساعة/.test(w)?' bad':'')+'">'+esc(w)+'</div>').join('');
   $('confirm').classList.remove('hide');readback();
