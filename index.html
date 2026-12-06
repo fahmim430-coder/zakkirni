@@ -278,15 +278,46 @@ let rec=null,listening=false;
 function standalone(){return window.navigator.standalone===true||matchMedia('(display-mode: standalone)').matches}
 if(!SR){$('micmsg').textContent='المتصفح ما يدعم التسجيل هنا. اكتب، أو اضغط ميكروفون لوحة المفاتيح.';$('mic').style.opacity=.45}
 else if(standalone()){$('micmsg').textContent='اذا الميكروفون ما اشتغل من الشاشة الرئيسية، افتح الرابط من سفاري او استخدم ميكروفون لوحة المفاتيح.'}
+let wantOn=false,base='',lastTxt='',silenceT=null,restartT=null,restarts=0;
+function micMsg(t){$('micmsg').textContent=t}
+function finishListening(auto){
+  wantOn=false;clearTimeout(silenceT);clearTimeout(restartT);
+  try{rec&&rec.stop()}catch(e){}
+  listening=false;$('mic').classList.remove('on');
+  if($('txt').value.trim()){micMsg('تمام، راجع النص وحلّل.');analyze()}else micMsg('ما سمعت شي، جرب مرة ثانية.');
+}
+function armSilence(){clearTimeout(silenceT);silenceT=setTimeout(()=>{if(wantOn&&$('txt').value.trim())finishListening(true)},7000)}
+function startRec(){
+  rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+  let sessionFinal='';
+  rec.onstart=()=>{listening=true;$('mic').classList.add('on');micMsg('اسمعك... تكلم وخذ راحتك، اضغط الميكروفون لما تخلص')};
+  rec.onresult=e=>{
+    let fin='',intr='';
+    for(let i=0;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else intr+=r[0].transcript}
+    sessionFinal=fin;
+    const t=(base+' '+fin+' '+intr).replace(/\s+/g,' ').trim();
+    $('txt').value=t;lastTxt=t;restarts=0;armSilence();
+  };
+  rec.onerror=e=>{
+    if(e.error==='no-speech'||e.error==='aborted')return; // onend will restart
+    wantOn=false;clearTimeout(silenceT);
+    micMsg(e.error==='not-allowed'||e.error==='service-not-allowed'?'ما عندي اذن الميكروفون او الاملاء مقفل. فعّل الاملاء من اعدادات الآيفون، او اكتب.':'صار خطأ بالتسجيل ('+e.error+'). اكتب بدالها.');
+  };
+  rec.onend=()=>{
+    // Safari ends sessions on its own after a pause: keep the text and listen again until the user stops
+    base=($('txt').value||'').trim();
+    if(wantOn){
+      if(++restarts>25){finishListening(true);return}
+      restartT=setTimeout(()=>{if(wantOn){try{startRec()}catch(err){finishListening(true)}}},300);
+    }else{listening=false;$('mic').classList.remove('on')}
+  };
+  rec.start();
+}
 $('mic').onclick=()=>{
   if(!SR){$('txt').focus();return}
-  if(listening){rec&&rec.stop();return}
-  rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.continuous=false;
-  rec.onstart=()=>{listening=true;$('mic').classList.add('on');$('micmsg').textContent='اسمعك... تكلم'};
-  rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript;$('txt').value=s};
-  rec.onerror=e=>{$('micmsg').textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'ما عندي اذن الميكروفون او الاملاء مقفل. فعّل الاملاء من اعدادات الآيفون، او اكتب.':e.error==='no-speech'?'ما سمعت شي، جرب مرة ثانية.':'صار خطأ بالتسجيل ('+e.error+'). اكتب بدالها.'};
-  rec.onend=()=>{listening=false;$('mic').classList.remove('on');if($('txt').value.trim()){ if($('micmsg').textContent.startsWith('اسمعك'))$('micmsg').textContent='تمام، راجع النص وحلّل.'; analyze();}};
-  try{rec.start()}catch(e){$('micmsg').textContent='ما قدرت ابدأ التسجيل. اكتب بدالها.'}
+  if(wantOn){finishListening(false);return}
+  wantOn=true;restarts=0;base=($('txt').value||'').trim();lastTxt='';
+  try{startRec();armSilence()}catch(e){wantOn=false;micMsg('ما قدرت ابدأ التسجيل. اكتب بدالها.')}
 };
 
 // ---- analyze
