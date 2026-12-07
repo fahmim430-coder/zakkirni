@@ -293,11 +293,48 @@ function parseWrap(input, now){
   return res;
 }
 // Splits one dictation into separate tasks (new wake word or "و عندي"), parses each. Period words never cross a task boundary.
+const TIMEWORD=/^(?:ذكر[يىن]\S*|و|ان|انه|بكر[هاة]|بكره|بكرا|الصباح|الصبح|صباحا|المساء|مساء|العصر|الليل|الظهر|المغرب|العشاء|الساعه|ساعه|اليوم|يوم|بعد|الا|ربع|ثلث|نص|نصف|دقايق|دقيقه|دقائق|\d[\d:.]*|و(?:نص|نصف|ربع|ثلث|\d+))$/;
+function isFiller(x){return TIMEWORD.test(x)||NUMW[x]!==undefined||WD[x]!==undefined||WD['ال'+x]!==undefined}
+// ---- post-transcription corrections: built-in dictionary + phrases learned from his edits (localStorage)
+const FIX_BUILTIN={'الكور سنتر':'الكول سنتر','الكوري سنتر':'الكول سنتر','حور سنتر':'الكول سنتر','كور سنتر':'الكول سنتر','الكول سنتر':'الكول سنتر'};
+function loadFixes(){let l={};try{l=JSON.parse(localStorage.getItem('zakkirni.fix')||'{}')||{}}catch(e){}return Object.assign({},FIX_BUILTIN,l)}
+function applyFixes(t){
+  const f=loadFixes();
+  Object.keys(f).sort((a,b)=>b.length-a.length).forEach(k=>{
+    if(!k||k===f[k])return;
+    const esc=k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    t=t.replace(new RegExp('(^|\\s)([بلو]?)'+esc+'(?=\\s|$)','g'),(m,p,pre)=>p+pre+f[k]);
+  });
+  return t;
+}
+function learnFix(heard,fixed){
+  try{
+    const a=norm(heard).split(' ').filter(Boolean),b=norm(fixed).split(' ').filter(Boolean);
+    if(!a.length||!b.length||a.join(' ')===b.join(' '))return;
+    let i=0;while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+    let j=0;while(j<a.length-i&&j<b.length-i&&a[a.length-1-j]===b[b.length-1-j])j++;
+    const x=a.slice(i,a.length-j).join(' '),y=b.slice(i,b.length-j).join(' ');
+    if(!x||!y||x===y||x.length<3||/^[\d:. ]+$/.test(x)||x.split(' ').length>3||y.split(' ').length>3)return;
+    const l=JSON.parse(localStorage.getItem('zakkirni.fix')||'{}')||{};
+    l[x]=y;localStorage.setItem('zakkirni.fix',JSON.stringify(l));
+  }catch(e){}
+}
 function parseAll(input, now){
   now=now||new Date();
-  let t=norm(input);
+  let t=applyFixes(norm(input));
   t=t.replace(/(?:^|\s)(ذكر[يىن]\S*)(?=\s|$)/g,'|$1').replace(/(?:^|\s)و\s*(عندي|عندى)(?=\s|$)/g,'|$1');
-  let chunks=t.split('|').map(x=>x.replace(/(?:^|\s)(?:تمام|طيب|وبعدين|وكمان)\s*$/,'').trim()).filter(Boolean);
+  let chunks=t.split('|').map(x=>x.trim()).filter(Boolean);
+  // also split at a bare "عندي" that follows real content in the same chunk
+  chunks=chunks.flatMap(c=>{const out=[];let cur=[];for(const tok of c.split(' ')){
+    if((tok==='عندي'||tok==='عندى')&&cur.some(x=>!isFiller(x))){out.push(cur.join(' '));cur=[tok]}else cur.push(tok)}
+    out.push(cur.join(' '));return out});
+  // time/day words said after a "تمام" belong to the NEXT task ("... تمام والساعه اثنين | عندي ...")
+  for(let i=0;i<chunks.length-1;i++){
+    const m=chunks[i].match(/^(.*?)\s*(?:تمام|طيب)\s+(.+)$/);
+    if(m&&/الساعه|\d|بكر|اليوم|بعد|الصباح|الصبح|العصر|المغرب|الليل|الظهر/.test(m[2])){chunks[i]=m[1].trim();chunks[i+1]=m[2].replace(/^و\s*/,'')+' '+chunks[i+1]}
+  }
+  chunks=chunks.map(x=>x.replace(/\s+و$/,'').trim());
+  chunks=chunks.map(x=>x.replace(/(?:^|\s)(?:تمام|طيب|وبعدين|وكمان)\s*$/,'').trim()).filter(Boolean);
   // drop chunks that are only wake words / filler
   chunks=chunks.filter(c=>c.replace(/(?:^|\s)(?:ذكر[يىن]\S*|عندي|عندى|ان|انه|لي|لي)(?=\s|$)/g,' ').replace(/\s+/g,'').length>1);
   // a chunk that has a time but no task text belongs to the previous task (e.g. "... اجتماع | ذكريني الساعة 5")? keep separate only if it has text
@@ -457,6 +494,7 @@ $('save').onclick=()=>{
   if(!d||!title){$('cread').textContent='اكتب المهمة واختر اليوم والساعة';return}
   if(!timeOK){$('cread').textContent='أكّد الوقت أول (اختر صباحا/مساء أو عدّل الساعة)';return}
   if(d<=new Date()&&!confirm('الوقت هذا عدى. احفظه؟'))return;
+  if(cur)learnFix(cur.title,title);
   items.push({id:Date.now()+''+Math.floor(Math.random()*1e3),title,at:d.getTime(),rep:$('crep').value,early:+$('cearly').value,done:false,fired:false});
   save();render();nextOrDone('انحفظ. اضغط "أضف للتقويم" تحت عشان ينبهك والتطبيق مقفول.');
   if('Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
