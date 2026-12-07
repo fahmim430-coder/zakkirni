@@ -69,7 +69,7 @@ details summary{cursor:pointer;color:var(--blue);padding:6px 0}
     <div><label for="ctime">الساعة</label><input type="time" id="ctime"></div>
   </div>
   <div id="cread" class="when" style="margin-top:8px"></div>
-  <div id="cwarn"></div>
+  <div id="cfix" style="display:flex;gap:8px;margin:6px 0"></div><div id="cwarn"></div>
   <div class="row">
     <div><label for="crep">التكرار</label><select id="crep"><option value="">مرة وحدة</option><option value="DAILY">كل يوم</option><option value="WEEKLY">كل أسبوع</option><option value="MONTHLY">كل شهر</option></select></div>
     <div><label for="cearly">تنبيه اضافي</label><select id="cearly"><option value="0">بدون</option><option value="10">قبلها 10 دقائق</option><option value="60">قبلها ساعة</option><option value="1440">قبلها يوم</option></select></div>
@@ -375,7 +375,7 @@ $('mic').onclick=()=>{
 };
 
 // ---- analyze
-let cur=null;
+let cur=null,timeOK=false;
 async function analyze(){
   const text=$('txt').value.trim();if(!text)return;
   const r=parse(text,new Date());cur=r;
@@ -391,14 +391,22 @@ async function analyze(){
   if(r.ambiguousAmPm)warns.push('تأكد: صباحا او مساء؟');
   if(r.dayAssumed&&!r.prayer)warns.push('ما ذكرت اليوم، فاعتبرته اليوم او بكرة حسب الوقت');
   warns.unshift('سمعتك: '+r.original.slice(0,160));
-  $('ctitle').value=r.title;$('cdate').value=toDateVal(d);$('ctime').value=toTimeVal(d);
+  $('ctitle').value=r.title;$('cdate').value=toDateVal(d);
+  timeOK=!(bad||r.needsTime||r.ambiguousAmPm);
+  $('ctime').value=(bad||r.needsTime)?'':toTimeVal(d);
+  const fix=$('cfix');fix.innerHTML='';
+  if(r.ambiguousAmPm&&!(bad||r.needsTime)){
+    const h=d.getHours()%12;
+    [['صباحا',h],['مساء',h+12]].forEach(([lab,hh])=>{const b=document.createElement('button');b.type='button';b.className='sec';b.textContent=lab+' ('+(h||12)+':'+pad(d.getMinutes())+')';b.onclick=()=>{$('ctime').value=pad(hh)+':'+pad(d.getMinutes());timeOK=true;fix.innerHTML='';readback()};fix.appendChild(b)});
+  }
+  if(bad||r.needsTime)warns.push('لازم تحدد الساعة بنفسك قبل الحفظ');
   $('cwarn').innerHTML=warns.map(w=>'<div class="warn'+(bad&&/حدد|ما ذكرت الساعة/.test(w)?' bad':'')+'">'+esc(w)+'</div>').join('');
   $('confirm').classList.remove('hide');readback();
   $('confirm').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function readback(){const d=fromInputs();$('cread').textContent=d?'التذكير: '+human(d):'اختر اليوم والساعة';if(d&&d<=new Date())$('cread').textContent+='  (هذا الوقت عدى)'}
-['cdate','ctime'].forEach(i=>$(i).addEventListener('input',readback));
+['cdate','ctime'].forEach(i=>$(i).addEventListener('input',()=>{if(i==='ctime'&&$('ctime').value){timeOK=true;$('cfix').innerHTML=''}readback()}));
 async function prayerTime(d,r){
   try{
     let day=new Date(d.getFullYear(),d.getMonth(),d.getDate());
@@ -421,6 +429,7 @@ $('cancel').onclick=()=>{$('confirm').classList.add('hide');cur=null};
 $('save').onclick=()=>{
   const d=fromInputs();const title=$('ctitle').value.trim();
   if(!d||!title){$('cread').textContent='اكتب المهمة واختر اليوم والساعة';return}
+  if(!timeOK){$('cread').textContent='أكّد الوقت أول (اختر صباحا/مساء أو عدّل الساعة)';return}
   if(d<=new Date()&&!confirm('الوقت هذا عدى. احفظه؟'))return;
   items.push({id:Date.now()+''+Math.floor(Math.random()*1e3),title,at:d.getTime(),rep:$('crep').value,early:+$('cearly').value,done:false,fired:false});
   save();$('confirm').classList.add('hide');$('txt').value='';$('micmsg').textContent='انحفظ. اضغط "أضف للتقويم" تحت عشان ينبهك والتطبيق مقفول.';cur=null;render();
