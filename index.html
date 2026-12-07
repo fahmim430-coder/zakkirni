@@ -240,8 +240,9 @@ function parseCore(input, now){
   return out;
 }
 
+function parseOne(input, now){ return parseWrap(input, now); }
 // Wrapper: handles mid-speech corrections. Later statements override earlier ones (time, day), task text comes from the first real statement.
-function parse(input, now){
+function parseWrap(input, now){
   now=now||new Date();
   const full=norm(input);
   const SPLIT=/(?:^|\s|(?<=\d))(?:sorry|سوري|اسف|اسفه|قصدي|قصدى|غلط|لا\s*لا|لا\s*مش|تمام)(?=\s|$|\d)/g;
@@ -285,12 +286,26 @@ function parse(input, now){
     }
   }
   // clean filler from title
-  let ti=res.title||'';
+  let ti=(res.title||'').replace(/(?:^|\s)ذكر[يىن]\S*(?=\s|$)/g,' ');
   ti=ti.replace(/يا طويل العمر|والسلامه|والسلامة|اللهم صلي على سيدنا محمد|صلي سيدنا محمد|صلي على النبي|يا غالي|لو سمحت/g,' ').replace(/(?:^|\s)(?:الصباح|الصبح|المساء|الليل|الساعه|مش|مو)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
   res.title=ti||res.title;
   res.original=String(input||'');
   return res;
 }
+// Splits one dictation into separate tasks (new wake word or "و عندي"), parses each. Period words never cross a task boundary.
+function parseAll(input, now){
+  now=now||new Date();
+  let t=norm(input);
+  t=t.replace(/(?:^|\s)(ذكر[يىن]\S*)(?=\s|$)/g,'|$1').replace(/(?:^|\s)و\s*(عندي|عندى)(?=\s|$)/g,'|$1');
+  let chunks=t.split('|').map(x=>x.replace(/(?:^|\s)(?:تمام|طيب|وبعدين|وكمان)\s*$/,'').trim()).filter(Boolean);
+  // drop chunks that are only wake words / filler
+  chunks=chunks.filter(c=>c.replace(/(?:^|\s)(?:ذكر[يىن]\S*|عندي|عندى|ان|انه|لي|لي)(?=\s|$)/g,' ').replace(/\s+/g,'').length>1);
+  // a chunk that has a time but no task text belongs to the previous task (e.g. "... اجتماع | ذكريني الساعة 5")? keep separate only if it has text
+  if(!chunks.length)chunks=[t];
+  const rs=chunks.map(c=>parseWrap(c,now));
+  return rs;
+}
+function parse(input, now){ return parseAll(input, now)[0]; }
 
 function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 function nextWeekday(now,wd,allowToday,h,min){
@@ -376,9 +391,14 @@ $('mic').onclick=()=>{
 
 // ---- analyze
 let cur=null,timeOK=false;
+let queue=[],qTotal=0;
 async function analyze(){
   const text=$('txt').value.trim();if(!text)return;
-  const r=parse(text,new Date());cur=r;
+  queue=parseAll(text,new Date());qTotal=queue.length;
+  await showNext();
+}
+async function showNext(){
+  const r=queue[0];cur=r;
   let d=r.date;const warns=[];let bad=false;
   if(r.prayer){
     $('cwarn').innerHTML='<div class="warn">أجيب وقت الصلاة...</div>';$('confirm').classList.remove('hide');
@@ -391,6 +411,7 @@ async function analyze(){
   if(r.ambiguousAmPm)warns.push('تأكد: صباحا او مساء؟');
   if(r.dayAssumed&&!r.prayer)warns.push('ما ذكرت اليوم، فاعتبرته اليوم او بكرة حسب الوقت');
   warns.unshift('سمعتك: '+r.original.slice(0,160));
+  if(qTotal>1)warns.unshift('مهمة '+(qTotal-queue.length+1)+' من '+qTotal+' (قلت اكثر من مهمة، راجع كل وحدة وحدها)');
   $('ctitle').value=r.title;$('cdate').value=toDateVal(d);
   timeOK=!(bad||r.needsTime||r.ambiguousAmPm);
   $('ctime').value=(bad||r.needsTime)?'':toTimeVal(d);
@@ -425,14 +446,19 @@ async function prayerTime(d,r){
   return null;
 }
 $('go').onclick=analyze;
-$('cancel').onclick=()=>{$('confirm').classList.add('hide');cur=null};
+function nextOrDone(msg){
+  queue.shift();
+  if(queue.length){showNext();return}
+  $('confirm').classList.add('hide');$('txt').value='';cur=null;qTotal=0;if(msg)$('micmsg').textContent=msg;
+}
+$('cancel').onclick=()=>{queue.length>1?nextOrDone():(queue=[],qTotal=0,$('confirm').classList.add('hide'),cur=null)};
 $('save').onclick=()=>{
   const d=fromInputs();const title=$('ctitle').value.trim();
   if(!d||!title){$('cread').textContent='اكتب المهمة واختر اليوم والساعة';return}
   if(!timeOK){$('cread').textContent='أكّد الوقت أول (اختر صباحا/مساء أو عدّل الساعة)';return}
   if(d<=new Date()&&!confirm('الوقت هذا عدى. احفظه؟'))return;
   items.push({id:Date.now()+''+Math.floor(Math.random()*1e3),title,at:d.getTime(),rep:$('crep').value,early:+$('cearly').value,done:false,fired:false});
-  save();$('confirm').classList.add('hide');$('txt').value='';$('micmsg').textContent='انحفظ. اضغط "أضف للتقويم" تحت عشان ينبهك والتطبيق مقفول.';cur=null;render();
+  save();render();nextOrDone('انحفظ. اضغط "أضف للتقويم" تحت عشان ينبهك والتطبيق مقفول.');
   if('Notification' in window&&Notification.permission==='default'){try{Notification.requestPermission()}catch(e){}}
 };
 
